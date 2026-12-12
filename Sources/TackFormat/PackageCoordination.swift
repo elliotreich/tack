@@ -52,7 +52,9 @@ extension TackPackage {
     public static func saveMerging(_ board: Board, base: Board?, to url: URL) throws -> Board {
         try TackPackageLock.withLock(url) {
             var toWrite = board
-            if let base, let disk = try? readBoardIfPresent(at: url), disk != base {
+            // Do not treat malformed or unreadable external work as a missing board.
+            // The caller keeps its pending edits when this read throws.
+            if let base, let disk = try readBoardIfPresent(at: url), disk != base {
                 toWrite = TackBoardMerge.merge(base: base, local: board, remote: disk)
             }
             try save(toWrite, to: url)

@@ -84,6 +84,24 @@ struct MergeTests {
         #expect(Set(disk.notes.map(\.text)) == ["from app", "from agent"])
     }
 
+    @Test func saveMergingPreservesUnreadableExternalWrite() throws {
+        let root = try tempRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let url = root.appendingPathComponent("Unreadable.tack")
+        let base = Board(title: "Board", notes: [note("original")])
+        try TackPackage.save(base, to: url)
+        let json = url.appendingPathComponent(TackPackage.boardFilename)
+        let unreadableExternalWrite = Data("{not valid JSON".utf8)
+        try unreadableExternalWrite.write(to: json, options: .atomic)
+
+        var appBoard = base
+        appBoard.notes[0].text = "unsaved app edit"
+        #expect(throws: (any Error).self) {
+            try TackPackage.saveMerging(appBoard, base: base, to: url)
+        }
+        #expect(try Data(contentsOf: json) == unreadableExternalWrite)
+    }
+
     @Test func sessionFlushMergesExternalChanges() throws {
         let root = try tempRoot()
         defer { try? FileManager.default.removeItem(at: root) }
